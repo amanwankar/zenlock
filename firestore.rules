@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // 1. User Profile Rules
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['uid', 'isStrictMode']) &&
+               data.keys().size() >= 2 &&
+               data.uid == request.auth.uid &&
+               data.isStrictMode is bool &&
+               (data.get('streak', 0) is number) &&
+               (data.get('productivityScore', 0) is number);
+      }
+
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().uid == userId;
+      allow update: if isOwner(userId) && isValidUser(incoming()) && (
+        // Action: Toggle Strict Mode
+        (incoming().diff(existing()).affectedKeys().hasOnly(['isStrictMode', 'updatedAt']) && incoming().updatedAt == request.time) ||
+        // Action: Update Stats
+        (incoming().diff(existing()).affectedKeys().hasOnly(['streak', 'productivityScore', 'updatedAt']) && incoming().updatedAt == request.time)
+      );
+    }
+
+    // 2. Schedule Rules
+    match /users/{userId}/schedule/{scheduleId} {
+      function isValidSchedule(data) {
+        return data.keys().hasAll(['title', 'startTime', 'endTime', 'status', 'userId']) &&
+               data.title is string && data.title.size() <= 100 &&
+               data.startTime is string && data.startTime.size() == 5 &&
+               data.endTime is string && data.endTime.size() == 5 &&
+               data.status in ['productive', 'neutral', 'distraction'] &&
+               data.userId == userId;
+      }
+
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(scheduleId);
+      allow create: if isOwner(userId) && isValidSchedule(incoming()) && isValidId(scheduleId);
+      allow update: if isOwner(userId) && isValidSchedule(incoming()) && isValidId(scheduleId);
+      allow delete: if isOwner(userId) && isValidId(scheduleId);
+    }
+
+    // 3. App Restriction Rules
+    match /users/{userId}/apps/{appId} {
+      function isValidApp(data) {
+        return data.keys().hasAll(['appId', 'name', 'isBlocked', 'userId']) &&
+               data.appId is string && data.appId.size() <= 100 &&
+               data.name is string && data.name.size() <= 100 &&
+               data.isBlocked is bool &&
+               (data.get('timeLimit', 0) is number) &&
+               (data.get('usedTime', 0) is number) &&
+               data.userId == userId;
+      }
+
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(appId);
+      allow create: if isOwner(userId) && isValidApp(incoming()) && isValidId(appId);
+      allow update: if isOwner(userId) && isValidApp(incoming()) && isValidId(appId);
+      allow delete: if isOwner(userId) && isValidId(appId);
+    }
+
+    // 4. Custom Theme Rules
+    match /users/{userId}/themes/{themeId} {
+      function isValidTheme(data) {
+        return data.keys().hasAll(['name', 'primary', 'secondary', 'background', 'accent', 'userId']) &&
+               data.name is string && data.name.size() <= 50 &&
+               data.primary.matches('^#[0-9a-fA-F]{6}$') &&
+               data.secondary.matches('^#[0-9a-fA-F]{6}$') &&
+               data.background.matches('^#[0-9a-fA-F]{6}$') &&
+               data.accent.matches('^#[0-9a-fA-F]{6}$') &&
+               data.userId == userId;
+      }
+
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(themeId);
+      allow create: if isOwner(userId) && isValidTheme(incoming()) && isValidId(themeId);
+      allow update: if isOwner(userId) && isValidTheme(incoming()) && isValidId(themeId);
+      allow delete: if isOwner(userId) && isValidId(themeId);
+    }
+  }
+}

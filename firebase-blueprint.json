@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User profile and settings including strict mode toggle.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "isStrictMode": { "type": "boolean" },
+        "streak": { "type": "number" },
+        "productivityScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "isStrictMode"]
+    },
+    "ScheduleItem": {
+      "title": "Schedule Item",
+      "description": "A scheduled focus or break period.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["productive", "neutral", "distraction"] },
+        "blockedAppIds": { "type": "array", "items": { "type": "string" } },
+        "userId": { "type": "string" }
+      },
+      "required": ["title", "startTime", "endTime", "status", "userId"]
+    },
+    "AppRestriction": {
+      "title": "App Restriction",
+      "description": "User configuration for specific app limits.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "isBlocked": { "type": "boolean" },
+        "timeLimit": { "type": "number" },
+        "usedTime": { "type": "number" },
+        "userId": { "type": "string" }
+      },
+      "required": ["appId", "name", "isBlocked", "userId"]
+    },
+    "CustomTheme": {
+      "title": "Custom Theme",
+      "description": "User created custom themes.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "primary": { "type": "string" },
+        "secondary": { "type": "string" },
+        "background": { "type": "string" },
+        "accent": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["name", "primary", "secondary", "background", "accent", "userId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User specific settings and metadata."
+    },
+    "/users/{userId}/schedule/{scheduleId}": {
+      "schema": "ScheduleItem",
+      "description": "Planned activities for the user."
+    },
+    "/users/{userId}/apps/{appId}": {
+      "schema": "AppRestriction",
+      "description": "App specific usage and limits."
+    },
+    "/users/{userId}/themes/{themeId}": {
+      "schema": "CustomTheme",
+      "description": "User's custom UI themes."
+    }
+  }
+}
